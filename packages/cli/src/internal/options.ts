@@ -88,6 +88,7 @@ export interface Single extends
     readonly primitiveType: Primitive.Primitive<unknown>
     readonly description: HelpDoc.HelpDoc
     readonly pseudoName: Option.Option<string>
+    readonly hidden: boolean
   }>
 {}
 
@@ -589,7 +590,8 @@ export const withAlias = dual<
       aliases,
       single.primitiveType,
       single.description,
-      single.pseudoName
+      single.pseudoName,
+      single.hidden
     ) as Single
   }))
 
@@ -645,9 +647,22 @@ export const withDescription = dual<
       single.aliases,
       single.primitiveType,
       description,
-      single.pseudoName
+      single.pseudoName,
+      single.hidden
     ) as Single
   }))
+
+/** @internal */
+export const withHidden = <A>(self: Options.Options<A>): Options.Options<A> =>
+  modifySingle(self as Instruction, (single) =>
+    makeSingle(
+      single.name,
+      single.aliases,
+      single.primitiveType,
+      single.description,
+      single.pseudoName,
+      true
+    ) as Single)
 
 /** @internal */
 export const withPseudoName = dual<
@@ -660,7 +675,8 @@ export const withPseudoName = dual<
       single.aliases,
       single.primitiveType,
       single.description,
-      Option.some(pseudoName)
+      Option.some(pseudoName),
+      single.hidden
     ) as Single))
 
 /** @internal */
@@ -725,6 +741,9 @@ const getHelpInternal = (self: Instruction): HelpDoc.HelpDoc => {
       return InternalHelpDoc.empty
     }
     case "Single": {
+      if (self.hidden) {
+        return InternalHelpDoc.empty
+      }
       return InternalHelpDoc.descriptionList(Arr.of([
         InternalHelpDoc.getSpan(InternalUsage.getHelp(getUsageInternal(self))),
         InternalHelpDoc.sequence(
@@ -920,6 +939,9 @@ const getUsageInternal = (self: Instruction): Usage.Usage => {
       return InternalUsage.empty
     }
     case "Single": {
+      if (self.hidden) {
+        return InternalUsage.empty
+      }
       const acceptedValues = InternalPrimitive.isBool(self.primitiveType)
         ? Option.none()
         : Option.orElse(
@@ -1022,7 +1044,8 @@ const makeSingle = <A>(
   aliases: ReadonlyArray<string>,
   primitiveType: Primitive.Primitive<A>,
   description: HelpDoc.HelpDoc = InternalHelpDoc.empty,
-  pseudoName: Option.Option<string> = Option.none()
+  pseudoName: Option.Option<string> = Option.none(),
+  hidden: boolean = false
 ): Options.Options<A> => {
   const op = Object.create(proto)
   op._tag = "Single"
@@ -1033,6 +1056,7 @@ const makeSingle = <A>(
   op.primitiveType = primitiveType
   op.description = description
   op.pseudoName = pseudoName
+  op.hidden = hidden
   return op
 }
 
@@ -1380,6 +1404,9 @@ const wizardInternal = (self: Instruction, config: CliConfig.CliConfig): Effect.
       return Effect.succeed(Arr.empty())
     }
     case "Single": {
+      if (self.hidden) {
+        return Effect.succeed(Arr.empty())
+      }
       const help = getHelpInternal(self)
       return InternalPrimitive.wizard(self.primitiveType, help).pipe(
         Effect.flatMap((input) => {
@@ -1391,6 +1418,9 @@ const wizardInternal = (self: Instruction, config: CliConfig.CliConfig): Effect.
       )
     }
     case "KeyValueMap": {
+      if (self.argumentOption.hidden) {
+        return Effect.succeed(Arr.empty())
+      }
       const message = InternalHelpDoc.p("Enter `key=value` pairs separated by spaces")
       return InternalListPrompt.list({
         message: InternalHelpDoc.toAnsiText(message).trim(),
@@ -1438,6 +1468,9 @@ const wizardInternal = (self: Instruction, config: CliConfig.CliConfig): Effect.
       }).pipe(Effect.flatMap((option) => wizardInternal(option, config)))
     }
     case "Variadic": {
+      if (self.argumentOption.hidden) {
+        return Effect.succeed(Arr.empty())
+      }
       const repeatHelp = InternalHelpDoc.p(
         "How many times should this argument be repeated?"
       )

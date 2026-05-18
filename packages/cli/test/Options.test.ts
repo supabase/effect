@@ -701,6 +701,37 @@ describe("Options", () => {
       yield* Effect.promise(() => expect(helpDoc).toMatchFileSnapshot("./snapshots/help-output/options-no-default"))
     }).pipe(runEffect))
 
+  describe("withHidden", () => {
+    it("omits the option from the help description list", () => {
+      const option = Options.text("experimental-foo").pipe(Options.withHidden)
+      expect(Options.getHelp(option)).toEqual(HelpDoc.empty)
+    })
+
+    it("keeps a sibling option visible in the help description list", () => {
+      const visible = Options.text("name")
+      const hidden = Options.text("experimental-foo").pipe(Options.withHidden)
+      const help = Options.getHelp(Options.all([visible, hidden]))
+      expect(help).toEqual(Options.getHelp(visible))
+    })
+
+    it("parses the hidden option normally", () =>
+      Effect.gen(function*() {
+        const option = Options.text("experimental-foo").pipe(Options.withHidden)
+        const result = yield* process(option, ["--experimental-foo", "bar"], CliConfig.defaultConfig)
+        expect(result).toEqual([[], "bar"])
+      }).pipe(runEffect))
+
+    it("preserves hidden after withAlias / withDescription / withPseudoName", () => {
+      const option = Options.text("experimental-foo").pipe(
+        Options.withHidden,
+        Options.withAlias("x"),
+        Options.withDescription("an experimental flag"),
+        Options.withPseudoName("VALUE")
+      )
+      expect(Options.getHelp(option)).toEqual(HelpDoc.empty)
+    })
+  })
+
   describe("options after positional arguments", () => {
     it("parses a text option that appears after positional args", () =>
       Effect.gen(function*() {

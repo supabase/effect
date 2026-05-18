@@ -548,6 +548,31 @@ export const withDescription: {
 } = InternalOptions.withDescription
 
 /**
+ * Hides the specified command-line option from the `--help` output. The option
+ * is still parsed normally - this only affects whether it is rendered in the
+ * help documentation (description list and usage synopsis) and whether the
+ * wizard prompts for it.
+ *
+ * This is useful for experimental flags, internal toggles, or escape hatches
+ * that should be available on the command line without being advertised as
+ * part of the public CLI surface.
+ *
+ * **Example**
+ *
+ * ```ts
+ * import * as Options from "@effect/cli/Options"
+ *
+ * export const experimentalFoo = Options.boolean("experimental-foo").pipe(
+ *   Options.withHidden
+ * )
+ * ```
+ *
+ * @since 1.0.0
+ * @category combinators
+ */
+export const withHidden: <A>(self: Options<A>) => Options<A> = InternalOptions.withHidden
+
+/**
  * @since 1.0.0
  * @category combinators
  */
